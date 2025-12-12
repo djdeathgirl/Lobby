@@ -1,0 +1,78 @@
+# Minestom Lobby Configuration File
+
+server:
+  # Server IP and Port
+  ip: "0.0.0.0"
+  port: 25565
+
+  # Online mode (Mojang authentication)
+  online-mode: false
+
+  # Server MOTD (Message of the Day)
+  motd: "§6§lMinestom Lobby §8| §7Welcome!"
+
+lobby:
+  # Spawn location
+  spawn:
+    x: 0.5
+    y: 65.0
+    z: 0.5
+
+  # Default gamemode (SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR)
+  gamemode: "ADVENTURE"
+
+  # Allow flying
+  allow-flying: false
+
+  # Platform settings
+  platform:
+    size: 10
+    height: 64
+    material: "STONE"
+    border-material: "GLASS"
+
+messages:
+  # Welcome message when player joins
+  welcome: "§6§l» §eWelcome to the Lobby! §6§l«"
+
+  # Join message (use {player} for player name)
+  player-join: "§a§l+ §a{player} joined the lobby"
+
+  # Leave message (use {player} for player name)
+  player-leave: "§c§l- §c{player} left the lobby"
+
+  # Void teleport message
+  void-teleport: "§cYou fell into the void!"
+
+  # Chat format (use {player} for name, {message} for message)
+  chat-format: "§7{player} §8» §f{message}"
+
+plugins:
+  # Enable plugin system
+  enabled: true
+
+  # Plugins folder path
+  folder: "plugins"
+
+  # List of enabled plugins (plugin jar file names without .jar)
+  enabled-plugins:
+    - "example-plugin"
+
+logging:
+  # Enable console logging
+  enabled: true
+
+  # Log player joins
+  log-joins: true
+
+  # Log player leaves
+  log-leaves: true
+
+  # Log chat messages
+  log-chat: true
+
+  # Log commands
+  log-commands: true
+
+  # Log player movements (WARNING: Very verbose)
+  log-movement: false

@@ -7,7 +7,10 @@ import net.minestom.server.event.item.ItemDropEvent;
 
 public class LobbyEventHandler {
 
-    public LobbyEventHandler() {
+    private final ConfigManager config;
+
+    public LobbyEventHandler(ConfigManager config) {
+        this.config = config;
         registerEvents();
     }
 
@@ -46,7 +49,9 @@ public class LobbyEventHandler {
             Player player = event.getPlayer();
             if (player.getPosition().y() < 0) {
                 player.teleport(LobbyServer.getSpawnLocation());
-                player.sendMessage("§cYou fell into the void!");
+
+                String voidMsg = config.getString("messages.void-teleport", "§cYou fell into the void!");
+                player.sendMessage(voidMsg);
             }
         });
 
@@ -57,8 +62,16 @@ public class LobbyEventHandler {
 
             event.setCancelled(true);
 
+            // Log chat
+            LoggerUtil.logChat(player.getUsername(), message);
+
+            // Get chat format from config
+            String chatFormat = config.getString("messages.chat-format", "§7{player} §8» §f{message}");
+            String formatted = chatFormat
+                    .replace("{player}", player.getUsername())
+                    .replace("{message}", message);
+
             // Broadcast formatted message
-            String formatted = "§7" + player.getUsername() + " §8» §f" + message;
             MinecraftServer.getConnectionManager().getOnlinePlayers()
                     .forEach(p -> p.sendMessage(formatted));
         });
@@ -67,7 +80,10 @@ public class LobbyEventHandler {
         MinecraftServer.getGlobalEventHandler().addListener(PlayerSpawnEvent.class, event -> {
             if (event.isFirstSpawn()) {
                 Player player = event.getPlayer();
-                String joinMsg = "§a§l+ §a" + player.getUsername() + " joined the lobby";
+
+                String joinMsgTemplate = config.getString("messages.player-join", "§a§l+ §a{player} joined the lobby");
+                String joinMsg = joinMsgTemplate.replace("{player}", player.getUsername());
+
                 MinecraftServer.getConnectionManager().getOnlinePlayers()
                         .forEach(p -> p.sendMessage(joinMsg));
             }
@@ -76,7 +92,12 @@ public class LobbyEventHandler {
         // Leave message
         MinecraftServer.getGlobalEventHandler().addListener(PlayerDisconnectEvent.class, event -> {
             Player player = event.getPlayer();
-            String leaveMsg = "§c§l- §c" + player.getUsername() + " left the lobby";
+
+            LoggerUtil.logLeave(player.getUsername());
+
+            String leaveMsgTemplate = config.getString("messages.player-leave", "§c§l- §c{player} left the lobby");
+            String leaveMsg = leaveMsgTemplate.replace("{player}", player.getUsername());
+
             MinecraftServer.getConnectionManager().getOnlinePlayers()
                     .forEach(p -> p.sendMessage(leaveMsg));
         });

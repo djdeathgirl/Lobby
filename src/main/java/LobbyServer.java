@@ -5,24 +5,47 @@ import net.minestom.server.entity.Player;
 import net.minestom.server.event.GlobalEventHandler;
 import net.minestom.server.event.player.AsyncPlayerConfigurationEvent;
 import net.minestom.server.event.player.PlayerSpawnEvent;
+import net.minestom.server.event.server.ServerListPingEvent;
 import net.minestom.server.instance.InstanceContainer;
 import net.minestom.server.instance.block.Block;
 
 public class LobbyServer {
 
     private static InstanceContainer lobbyInstance;
-    private static final Pos SPAWN_LOCATION = new Pos(0.5, 65, 0.5);
+    private static ConfigManager config;
+    private static PluginManager pluginManager;
+    private static Pos spawnLocation;
 
     public static void main(String[] args) {
+        // Load configuration
+        config = new ConfigManager();
+        LoggerUtil.setConfig(config);
+
+        LoggerUtil.info("Starting Minestom Lobby Server...");
+
+        // Initialize spawn location from config
+        spawnLocation = new Pos(
+                config.getDouble("lobby.spawn.x", 0.5),
+                config.getDouble("lobby.spawn.y", 65.0),
+                config.getDouble("lobby.spawn.z", 0.5)
+        );
+
         MinecraftServer server = MinecraftServer.init();
+
+        // Set online mode
+        boolean onlineMode = config.getBoolean("server.online-mode", false);
+        LoggerUtil.info("Online mode: " + (onlineMode ? "enabled" : "disabled"));
 
         // Create lobby instance
         lobbyInstance = MinecraftServer.getInstanceManager().createInstanceContainer();
+
+        int platformHeight = config.getInt("lobby.platform.height", 64);
+        String platformMaterial = config.getString("lobby.platform.material", "STONE");
+
         lobbyInstance.setGenerator(unit -> {
-            unit.modifier().fillHeight(64, 64, Block.GRASS_BLOCK);
+            unit.modifier().fillHeight(platformHeight, platformHeight, Block.STONE);
         });
 
-        // Enable chunk autoloading
         lobbyInstance.enableAutoChunkLoad(true);
 
         // Register events
@@ -31,55 +54,95 @@ public class LobbyServer {
         eventHandler.addListener(AsyncPlayerConfigurationEvent.class, event -> {
             Player player = event.getPlayer();
             event.setSpawningInstance(lobbyInstance);
-            player.setRespawnPoint(SPAWN_LOCATION);
+            player.setRespawnPoint(spawnLocation);
         });
 
         eventHandler.addListener(PlayerSpawnEvent.class, event -> {
             Player player = event.getPlayer();
             setupPlayer(player);
             createLobbyPlatform();
+
+            if (event.isFirstSpawn()) {
+                LoggerUtil.logJoin(player.getUsername());
+            }
         });
 
-        // Register additional handlers
-        new LobbyEventHandler();
+//        // Server list ping (MOTD)
+//        eventHandler.addListener(ServerListPingEvent.class, event -> {
+//            String motd = config.getString("server.motd", "§6§lMinestom Lobby");
+//            var response = event.getResponse();
+//            response.setDescription(net.kyori.adventure.text.Component.text(motd));
+//        });
+
+        // Register lobby event handler
+        new LobbyEventHandler(config);
+
+        // Load plugins
+        pluginManager = new PluginManager(config);
+        pluginManager.loadPlugins();
+
+        // Start command handler
+        new CommandHandler(config, pluginManager);
+
+        // Get server settings from config
+        String serverIp = config.getString("server.ip", "0.0.0.0");
+        int serverPort = config.getInt("server.port", 25565);
 
         // Start server
-        server.start("0.0.0.0", 25565);
+        server.start(serverIp, serverPort);
 
-        System.out.println("Lobby server started on port 25565");
+        LoggerUtil.info("=================================");
+        LoggerUtil.info("Lobby server started successfully!");
+        LoggerUtil.info("Address: " + serverIp + ":" + serverPort);
+        LoggerUtil.info("Type 'help' for available commands");
+        LoggerUtil.info("=================================");
     }
 
     private static void setupPlayer(Player player) {
-        player.setGameMode(GameMode.ADVENTURE);
-        player.setAllowFlying(false);
+        // Get gamemode from config
+        String gamemodeStr = config.getString("lobby.gamemode", "ADVENTURE");
+        GameMode gamemode = GameMode.valueOf(gamemodeStr.toUpperCase());
+        player.setGameMode(gamemode);
+
+        // Get flying settings from config
+        boolean allowFlying = config.getBoolean("lobby.allow-flying", false);
+        player.setAllowFlying(allowFlying);
         player.setFlying(false);
-        player.teleport(SPAWN_LOCATION);
+
+        player.teleport(spawnLocation);
         player.setHealth(20);
         player.setFood(20);
 
         // Clear inventory
         player.getInventory().clear();
 
-        // Send welcome message
-        player.sendMessage("§6§l» §eWelcome to the Lobby! §6§l«");
+        // Send welcome message from config
+        String welcomeMsg = config.getString("messages.welcome", "§6§l» §eWelcome to the Lobby! §6§l«");
+        player.sendMessage(welcomeMsg);
     }
 
     private static void createLobbyPlatform() {
+        int size = config.getInt("lobby.platform.size", 10);
+        int height = config.getInt("lobby.platform.height", 64);
+
+        Block platformBlock = Block.STONE;
+        Block borderBlock = Block.GLASS;
+
         // Create a spawn platform
-        for (int x = -10; x <= 10; x++) {
-            for (int z = -10; z <= 10; z++) {
-                lobbyInstance.setBlock(x, 64, z, Block.STONE);
+        for (int x = -size; x <= size; x++) {
+            for (int z = -size; z <= size; z++) {
+                lobbyInstance.setBlock(x, height, z, platformBlock);
 
                 // Add border
-                if (Math.abs(x) == 10 || Math.abs(z) == 10) {
-                    lobbyInstance.setBlock(x, 65, z, Block.GLASS);
+                if (Math.abs(x) == size || Math.abs(z) == size) {
+                    lobbyInstance.setBlock(x, height + 1, z, borderBlock);
                 }
             }
         }
 
         // Add centerpiece
-        lobbyInstance.setBlock(0, 65, 0, Block.BEACON);
-        lobbyInstance.setBlock(0, 64, 0, Block.IRON_BLOCK);
+        lobbyInstance.setBlock(0, height + 1, 0, Block.BEACON);
+        lobbyInstance.setBlock(0, height, 0, Block.IRON_BLOCK);
     }
 
     public static InstanceContainer getLobbyInstance() {
@@ -87,6 +150,10 @@ public class LobbyServer {
     }
 
     public static Pos getSpawnLocation() {
-        return SPAWN_LOCATION;
+        return spawnLocation;
+    }
+
+    public static ConfigManager getConfig() {
+        return config;
     }
 }
